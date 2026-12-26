@@ -373,3 +373,11 @@ Se implementó el **Weekly Warehouse & Client Performance Report** como flow de 
 - **Aprendizaje:** separar el origen inmutable del reporting permite recomputar semanas de forma segura; la clave única más upsert hace que un replay actualice los resultados, mientras la auditoría permite explicar cada ejecución.
 
 **Nota didáctica:** [feat-hito-24-business-performance-pipeline.md](feat-hito-24-business-performance-pipeline.md)
+
+---
+
+## Hito 24 — Parte 3: Subflows, pruebas y dashboard
+
+Se organizó `data/pipelines/pipeline.py` en subflows de extracción, transformación y carga; se añadieron seis pruebas unitarias en memoria en `tests/pipelines/test_pipeline.py` y una vista de reporting en `uis/backoffice/`. La demostración usó temporalmente `scripts/seed_weekly_report_demo.py`: se limpiaron los agregados demo, pero se respetaron los eventos fuente append-only. `services/telemetry/analysis.py` y la migración de `telemetry_events` quedaron intactos, y no se agregaron mejoras extra de diseño. PR #1, commit `fed8f101beafa37897d471b56708186b4bfcd1e2`, integrado en `main`.
+
+**Nota didáctica:** [feature-hito-24-pipeline-subflows-tests-dashboard.md](feature-hito-24-pipeline-subflows-tests-dashboard.md)
