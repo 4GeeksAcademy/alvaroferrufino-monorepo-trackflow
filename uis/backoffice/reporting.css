@@ -1,0 +1,26 @@
+.reporting-page { max-width: 1440px; }
+.report-period { display: grid; gap: 6px; margin: 26px 0 16px; padding: 18px 22px; background: #fff; border: 1px solid var(--line); border-radius: 9px; }
+.report-period > span, .report-kpi-label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.report-period strong { font-family: var(--display); font-size: 20px; }
+.report-period small, .report-kpi small { color: var(--muted); }
+.report-freshness { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; margin: 0 0 20px; padding: 12px 18px; background: #f4f7f5; border-radius: 8px; }
+.report-freshness strong { font-size: 13px; }
+.report-freshness span { font-weight: 700; }
+.report-freshness small { color: var(--muted); }
+.report-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.report-kpi { display: grid; gap: 12px; min-height: 145px; align-content: center; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 9px; }
+.report-kpi strong { font-family: var(--display); font-size: clamp(24px, 3vw, 34px); }
+.report-panel { margin-top: 24px; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 9px; }
+.report-panel-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.report-panel-heading > div { display: flex; align-items: center; gap: 12px; }
+.report-panel-heading h2 { margin: 0; font-family: var(--display); font-size: 18px; }
+.report-panel .section-number { color: var(--green); font-weight: 800; }
+.section-caption { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+.report-table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+.report-table th, .report-table td { padding: 13px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+.report-table th { color: var(--muted); font-size: 10px; letter-spacing: .04em; }
+.report-table td { font-variant-numeric: tabular-nums; }
+.report-table td:last-child { font-weight: 700; }
+.report-empty { padding: 28px !important; color: var(--muted); text-align: center !important; }
+@media (max-width: 1000px) { .report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .report-panel { overflow-x: auto; } }
+@media (max-width: 600px) { .report-kpis { grid-template-columns: 1fr; } .reporting-page { padding: 20px 16px; } .report-panel { padding: 14px; } }
