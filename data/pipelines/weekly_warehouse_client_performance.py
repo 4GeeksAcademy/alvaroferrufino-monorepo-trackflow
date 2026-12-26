@@ -173,7 +173,9 @@ def _ensure_reporting_schema(engine: Engine) -> None:
 
 def run_weekly_pipeline(engine: Engine, window_start: datetime | None = None,
                         window_end: datetime | None = None, *, trigger_type: str = "manual",
-                        request_id: str | None = None, retries: int = 3) -> dict[str, Any]:
+                        request_id: str | None = None, retries: int = 3,
+                        precomputed_events: list[dict[str, Any]] | None = None,
+                        precomputed_transform: tuple[list[dict[str, Any]], int, int] | None = None) -> dict[str, Any]:
     """Run an idempotent complete-window recomputation and persist audit state."""
     if window_start is None and window_end is None:
         window_start, window_end = most_recent_closed_week()
@@ -221,10 +223,12 @@ def run_weekly_pipeline(engine: Engine, window_start: datetime | None = None,
                 if not acquired:
                     raise RuntimeError("Pipeline window is already running")
                 try:
-                    events = extract_telemetry_events(
-                        engine, window_start, window_end)
-                    rows, rejected, duplicates = validate_and_transform_events(
-                        events)
+                    events = (precomputed_events if precomputed_events is not None
+                              else extract_telemetry_events(
+                                  engine, window_start, window_end))
+                    rows, rejected, duplicates = (
+                        precomputed_transform if precomputed_transform is not None
+                        else validate_and_transform_events(events))
                     with engine.begin() as connection:
                         for row in rows:
                             connection.execute(text("""INSERT INTO reporting.weekly_warehouse_client_performance

@@ -59,6 +59,43 @@ def diagnostics_task(transformed: tuple[list[dict[str, Any]], int, int]) -> dict
             "duplicate_event_ids": duplicate_ids}
 
 
+@flow(name="extract_weekly_warehouse_client_events")
+def extract_weekly_warehouse_client_events(
+    engine: Any, window_start: datetime, window_end: datetime,
+) -> list[dict[str, Any]]:
+    """Read eligible TrackFlow telemetry events for one UTC reporting window."""
+    return extract_task(engine, window_start, window_end)
+
+
+@flow(name="transform_weekly_warehouse_client_performance")
+def transform_weekly_warehouse_client_performance(
+    telemetry_events: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], int, int]:
+    """Validate events and calculate client/warehouse/UTC-week business KPIs."""
+    return transform_task(telemetry_events)
+
+
+@flow(name="load_weekly_warehouse_client_performance")
+def load_weekly_warehouse_client_performance(
+    engine: Any,
+    telemetry_events: list[dict[str, Any]],
+    transformed: tuple[list[dict[str, Any]], int, int],
+    window_start: datetime,
+    window_end: datetime,
+    *,
+    trigger_type: str,
+    request_id: str | None,
+    retries: int,
+) -> dict[str, Any]:
+    """Persist transformed KPIs through the audited idempotent upsert."""
+    return _core().run_weekly_pipeline(
+        engine, window_start, window_end, trigger_type=trigger_type,
+        request_id=request_id, retries=retries,
+        precomputed_events=telemetry_events,
+        precomputed_transform=transformed,
+    )
+
+
 @flow(name="weekly_warehouse_client_performance_flow")
 def weekly_warehouse_client_performance_flow(
     engine: Any,
@@ -75,8 +112,9 @@ def weekly_warehouse_client_performance_flow(
     if window_start is None or window_end is None:
         raise ValueError("Both window boundaries are required")
 
-    events = extract_task(engine, window_start, window_end)
-    transformed = transform_task(events)
+    events = extract_weekly_warehouse_client_events(
+        engine, window_start, window_end)
+    transformed = transform_weekly_warehouse_client_performance(events)
     # Diagnostics are non-critical: record their state, but a diagnostics
     # failure must not prevent the audited report load from completing.
     diagnostic_state = diagnostics_task(transformed, return_state=True)
@@ -84,9 +122,9 @@ def weekly_warehouse_client_performance_flow(
         logger.warning(
             "Optional diagnostics task failed; continuing with load")
 
-    result = _core().run_weekly_pipeline(
-        engine, window_start, window_end, trigger_type=trigger_type,
-        request_id=request_id, retries=retries,
+    result = load_weekly_warehouse_client_performance(
+        engine, events, transformed, window_start, window_end,
+        trigger_type=trigger_type, request_id=request_id, retries=retries,
     )
     result["preflight"] = diagnostic_state.result(
     ) if diagnostic_state.is_completed() else None
