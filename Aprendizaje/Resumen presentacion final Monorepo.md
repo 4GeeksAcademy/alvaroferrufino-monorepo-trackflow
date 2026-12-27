@@ -381,3 +381,17 @@ Se implementó el **Weekly Warehouse & Client Performance Report** como flow de 
 Se organizó `data/pipelines/pipeline.py` en subflows de extracción, transformación y carga; se añadieron seis pruebas unitarias en memoria en `tests/pipelines/test_pipeline.py` y una vista de reporting en `uis/backoffice/`. La demostración usó temporalmente `scripts/seed_weekly_report_demo.py`: se limpiaron los agregados demo, pero se respetaron los eventos fuente append-only. `services/telemetry/analysis.py` y la migración de `telemetry_events` quedaron intactos, y no se agregaron mejoras extra de diseño. PR #1, commit `fed8f101beafa37897d471b56708186b4bfcd1e2`, integrado en `main`.
 
 **Nota didáctica:** [feature-hito-24-pipeline-subflows-tests-dashboard.md](feature-hito-24-pipeline-subflows-tests-dashboard.md)
+
+---
+
+## Rama `feat/dev-53-nightly-telemetry-job` — Exportación nocturna de telemetría (DEV-53)
+
+Se añadió un CLI diario que exporta una fotografía de `public.telemetry_events`, registra estados en `public.job_runs` y lanza el pipeline semanal existente. El cron propuesto es `15 2 * * *` en UTC. La ejecución real usó el Session Pooler por el puerto 5432: el preflight detectó que el puerto 6543 era transaction pooling y no debía usarse para garantizar el advisory lock de sesión. La primera corrida terminó y la repetición informó `Already completed`; el CSV quedó local, sin seguimiento y fuera del commit.
+
+- **Problema:** operar el export de telemetría de manera programada, observable y sin procesar dos veces un día ya completado.
+- **Construcción:** `scripts/nightly_export.py`, runner de estados y advisory lock en `services/job_runner.py`, tabla e índice único parcial `public.job_runs`, además de política explícita para conexiones directas/session pooler y pruebas.
+- **Impacto/resultado:** migración aplicada en la prueba real; una ejecución `completed` para `2026-12-26`, pipeline real con 4 eventos fuente, 2 filas de salida y 0 rechazadas; la segunda llamada no relanzó el pipeline. Suite completa: 128 aprobadas, 12 warnings y 15 subtests.
+- **Aprendizaje:** el lock de sesión requiere afinidad de conexión; el transaction pooler en 6543 no equivale al Session Pooler en 5432. El CSV generado contiene campos identificadores y quedó fuera de Git.
+- **Historial:** commit `a1620a6`, integrado en `main` por PR #2; merge commit `1865156`.
+
+**Nota didáctica:** [feat-dev-53-nightly-telemetry-job.md](feat-dev-53-nightly-telemetry-job.md)
