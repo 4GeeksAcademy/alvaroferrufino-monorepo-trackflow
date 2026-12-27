@@ -100,6 +100,26 @@ Read the linked `README.md` inside each folder before you start coding there.
 
 → See [`services/README.md`](./services/README.md)
 
+### TrackFlow incident-analysis worker (Celery)
+
+Incident CSV analysis runs in a separate Celery worker. Start Redis, the API,
+worker, and Flower from the repository root with:
+
+```sh
+docker compose up -d redis api celery-worker flower
+```
+
+Stop only the worker with `docker compose stop celery-worker`; stop the whole
+stack with `docker compose down`. The worker entry point is
+`services.celery_app:app`. Set `REDIS_URL` for local processes; Compose defaults
+to its internal Redis service and allows `CELERY_BROKER_URL` and
+`CELERY_RESULT_BACKEND` overrides. API and worker must share
+`TRACKFLOW_INCIDENT_UPLOAD_DIR` so queued messages can carry only lightweight
+references (`file_path` and `upload_id`), never CSV contents. Flower monitoring
+is available on port `5555` (`http://localhost:5555` in a local browser).
+See [`services/api/README.md`](./services/api/README.md) for the API contract,
+task polling, retries, DLQ migration, and CSV export details.
+
 ### `data/` — datasets, pipelines, and evaluation
 
 **Purpose:** Everything data-related, from raw files to production-ready tables.
