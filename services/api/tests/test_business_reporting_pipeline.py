@@ -1,9 +1,11 @@
 """Unit tests for the weekly business-performance aggregation."""
 from datetime import datetime, timezone
 from decimal import Decimal
+import logging
 import sqlite3
 from uuid import UUID
 
+import pytest
 from fastapi.testclient import TestClient
 from prefect import flow
 from prefect.tasks import NO_CACHE, task_input_hash
@@ -17,6 +19,43 @@ from data.pipelines.weekly_warehouse_client_performance import (
     validate_and_transform_events,
 )
 from services.api.main import app
+
+
+@pytest.fixture(autouse=True)
+def isolate_prefect_test_state(tmp_path, monkeypatch):
+    """Keep Prefect cache/results local to each test invocation."""
+    monkeypatch.setenv("PREFECT_HOME", str(tmp_path / "prefect"))
+    monkeypatch.setenv("PREFECT_LOGGING_LEVEL", "WARNING")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def isolate_prefect_background_loggers():
+    """Keep Prefect background-thread logs off pytest's per-test capture streams."""
+    from prefect.server.api import server
+
+    loggers = [logging.getLogger("prefect"), server.subprocess_server_logger]
+    loggers.extend(
+        logger for name, logger in logging.Logger.manager.loggerDict.items()
+        if name.startswith("prefect.") and isinstance(logger, logging.Logger)
+    )
+    for logger in set(loggers):
+        logger.handlers[:] = [logging.NullHandler()]
+        logger.propagate = False
+        logger.setLevel(logging.CRITICAL)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def drain_prefect_workers():
+    """Drain Prefect's API/event workers before pytest closes captured streams."""
+    yield
+    from prefect.logging.handlers import APILogWorker
+    from prefect.events.worker import EventsWorker
+
+    for worker in (APILogWorker, EventsWorker):
+        try:
+            worker.drain_all(timeout=5)
+        except RuntimeError:
+            pass
 
 
 def event(event_id: str, event_type: str, tags: dict, at: datetime | None = None):
@@ -211,10 +250,16 @@ def test_transform_task_reuses_cached_result_on_consecutive_calls(monkeypatch):
         pipeline._core(), "validate_and_transform_events", transform)
     records = business_events()
 
+    isolated_transform = pipeline.transform_task.with_options(
+        name="test_transform_task_cache_isolation",
+        result_storage_key=f"test-transform-{id(records)}",
+        persist_result=True,
+    )
+
     @flow(persist_result=True)
     def invoke_twice():
-        first = pipeline.transform_task(records)
-        second = pipeline.transform_task(records)
+        first = isolated_transform(records)
+        second = isolated_transform(records)
         return first, second
 
     first_result, second_result = invoke_twice()
