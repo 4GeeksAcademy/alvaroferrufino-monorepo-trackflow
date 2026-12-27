@@ -395,3 +395,17 @@ Se añadió un CLI diario que exporta una fotografía de `public.telemetry_event
 - **Historial:** commit `a1620a6`, integrado en `main` por PR #2; merge commit `1865156`.
 
 **Nota didáctica:** [feat-dev-53-nightly-telemetry-job.md](feat-dev-53-nightly-telemetry-job.md)
+
+---
+
+## Rama `feat/dev-55-async-tasks-celery` — Análisis asíncrono de incidencias (DEV-55)
+
+Se desacopló la recepción HTTP del análisis de CSV: FastAPI guarda el archivo y encola una tarea Celery mediante Redis; el mensaje contiene referencias, no el CSV. Un worker separado procesa el análisis, aplica reintentos con backoff de 1, 2 y 4 segundos y persiste tareas agotadas en una DLQ de PostgreSQL. Flower permite observar workers y tareas en el puerto `:5555`. La rama `feat/dev-55-async-tasks-celery` quedó mergeada en `main`.
+
+- **Problema:** no mantener abierta la petición HTTP mientras se procesa un análisis que puede tardar o necesitar reintentos.
+- **Construcción:** endpoint `POST /api/incidents/analyze`, Celery worker, Redis como broker/backend con `noeviction`, persistencia de archivo compartida, DLQ PostgreSQL y Flower en `:5555`.
+- **Impacto/resultado:** suite API **103 passed, 0 failed**; Flower respondió HTTP 200; la verificación registró una fila DLQ `id=29`, `attempt=4`. Con warm-up desactivado, el primer POST cold midió **745,69 ms** (602,38 ms hasta encolar) y los siguientes cuatro warm **6,47–20,26 ms**; es una observación, no un benchmark controlado ni un SLA.
+- **Aprendizaje:** publicar referencias ligeras evita enviar archivos grandes por el broker; los retries deben ser acotados y terminar en un lugar observable. API, cola, worker y DLQ representan fases distintas del trabajo.
+- **Historial:** rama `feat/dev-55-async-tasks-celery`, mergeada en `main`; commit de implementación `c05ae8a59c89dbd0ad33e334d621ccb368f3cf35`.
+
+**Nota didáctica:** [feat-dev-55-async-tasks-celery.md](feat-dev-55-async-tasks-celery.md)
