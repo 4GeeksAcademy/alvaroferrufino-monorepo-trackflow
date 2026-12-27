@@ -52,10 +52,56 @@ services:
       TRACKFLOW_AUTH_DB: /app/services/api/data/auth.json
       TRACKFLOW_PASSWORD_RESET_DB: /app/services/api/data/password_reset.json
       TRACKFLOW_SUPPLIERS_DB: /app/services/api/data/suppliers.json
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
+      CELERY_WARMUP_ON_STARTUP: ${CELERY_WARMUP_ON_STARTUP:-0}
+      TRACKFLOW_INCIDENT_UPLOAD_DIR: /tmp/trackflow-incident-uploads
     volumes:
       - ./services:/app/services
       - ./packages:/app/packages
       - ./services/api/data:/app/services/api/data
+      - incident_uploads:/tmp/trackflow-incident-uploads
+    networks:
+      - trackflow_net
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+    command: ["celery", "-A", "services.celery_app:app", "worker", "--loglevel=INFO"]
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
+      TRACKFLOW_INCIDENT_UPLOAD_DIR: /tmp/trackflow-incident-uploads
+    volumes:
+      - ./services:/app/services
+      - ./packages:/app/packages
+      - incident_uploads:/tmp/trackflow-incident-uploads
+    depends_on:
+      - redis
+    networks:
+      - trackflow_net
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6379:6379"
+    networks:
+      - trackflow_net
+
+  flower:
+    image: mher/flower:2.0
+    entrypoint: ["celery"]
+    command: ["--broker=${CELERY_BROKER_URL:-redis://redis:6379/0}", "flower", "--port=5555"]
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
     networks:
       - trackflow_net
 
@@ -63,3 +109,6 @@ networks:
   trackflow_net:
     name: trackflow_net
     driver: bridge
+
+volumes:
+  incident_uploads:

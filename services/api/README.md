@@ -33,13 +33,15 @@ En GitHub Codespaces también se autoriza el origen del puerto `3000` del Codesp
 
 ## Endpoints
 
-`POST /api/incidents/analyze` recibe un archivo con extensión `.csv` en el campo multipart `file`. Su contenido sigue exactamente el [contrato compartido](../../docs/INCIDENTS_SPEC.md), incluido UTF-8 y el orden de cabeceras. Los errores de archivo vacío, extensión incorrecta, codificación o estructura CSV devuelven 400 con `detail`; si falta el campo multipart, FastAPI devuelve 422. Las filas con datos inválidos se contabilizan como errores sin rechazar el archivo completo.
+`POST /api/incidents/analyze` recibe un archivo `.csv` en el campo multipart `file` y devuelve `202 Accepted` con un `task_id`. El archivo se guarda en el volumen compartido y Celery recibe únicamente `file_path` y `upload_id`, nunca los bytes CSV. Consulta `GET /tasks/{task_id}` para conocer su estado y resultado (`pending`, `started`, `success` o `failure`). El contenido sigue exactamente el [contrato compartido](../../docs/INCIDENTS_SPEC.md), incluido UTF-8 y el orden de cabeceras. Los errores de archivo vacío, extensión incorrecta, codificación o estructura CSV devuelven 400 con `detail`; si falta el campo multipart, FastAPI devuelve 422. Las filas con datos inválidos se contabilizan como errores sin rechazar el archivo completo.
+
+Para desarrollo local, configura `REDIS_URL` en el entorno del proceso; no guardes credenciales ni secretos en el repositorio. En Compose, Redis interno es el default y `CELERY_BROKER_URL` y `CELERY_RESULT_BACKEND` admiten overrides por entorno para API/worker; Flower monitoriza el broker. API y worker deben compartir el directorio `TRACKFLOW_INCIDENT_UPLOAD_DIR`. Aplica `migrations/20261227_002_create_task_dead_letter_queue.sql` a PostgreSQL antes de ejecutar tareas agotadas que deban persistirse en la DLQ.
 
 ```sh
 curl -F 'file=@scripts/incidents-TRACKFLOW.csv' http://127.0.0.1:8000/api/incidents/analyze
 ```
 
-La respuesta contiene `analysis_id`, `summary` (`total`, `valid`, `invalid`), `errors`, `categories`, `statuses` y `closed_satisfaction_average`. La media es un número JSON o `null` si no hay casos cerrados puntuados. Cada análisis correcto tiene un identificador aleatorio propio; una solicitud inválida no altera los análisis anteriores.
+La respuesta inicial contiene `task_id`; al completarse, `result` contiene `summary` (`total`, `valid`, `invalid`), `errors`, `categories`, `statuses` y `closed_satisfaction_average`. La media es un número JSON o `null` si no hay casos cerrados puntuados.
 
 ## Directorio de proveedores
 
@@ -52,7 +54,7 @@ Para cargar los 15 proveedores de `Hito 7/trackflow-BRIEFING-hito-7.md` de forma
 Instalación desde la raíz: `uv sync`. Pruebas: `uv run pytest services/api/tests`.
 `GET /api/incidents/results/export` descarga el análisis indicado en la cabecera `X-Analysis-ID` como `text/csv` con `Content-Disposition: attachment; filename="results.csv"`. Si falta el identificador, es desconocido o su resultado ya no está disponible, devuelve 404 con `detail`. El formato es el mismo que el de la CLI.
 
-Los resultados viven solo en la memoria del proceso: se pierden al reiniciar y no se comparten entre workers o réplicas. Se conservan como máximo 100 análisis; al superar el límite se elimina el más antiguo. Usar un único worker para esta fase; se necesita persistencia compartida antes de escalar. El identificador permite descargar el resultado y debe tratarse como secreto; no sustituye la autenticación. Las cargas se procesan en un directorio temporal que se elimina al terminar; no se conservan los CSV originales.
+Los resultados asíncronos se conservan en el backend de Celery según `CELERY_RESULT_EXPIRES`. El archivo de carga temporal se elimina después del éxito o del agotamiento de reintentos.
 
 ## Pruebas
 

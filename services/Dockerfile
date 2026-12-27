@@ -10,7 +10,11 @@ RUN pip install --no-cache-dir uv
 COPY services/api/requirements.txt /app/services/api/requirements.txt
 RUN uv pip install --system -r /app/services/api/requirements.txt
 COPY services/api /app/services/api
+COPY services/celery_app.py /app/services/celery_app.py
+COPY services/tasks /app/services/tasks
 COPY packages /app/packages
+COPY data /app/data
+COPY docs /app/docs
 RUN mkdir -p /app/services/api/data
 ENV TRACKFLOW_AUTH_DB=/app/services/api/data/auth.json \
     TRACKFLOW_PASSWORD_RESET_DB=/app/services/api/data/password_reset.json \
