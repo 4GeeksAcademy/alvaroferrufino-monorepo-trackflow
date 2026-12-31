@@ -424,3 +424,17 @@ Se prepara un experimento de regresión para estimar los ingresos mensuales cons
 **Nota didáctica:** [feature-sales-forecast-model.md](feature-sales-forecast-model.md)
 
 El PR #4 de `feature/sales-forecast-model` quedó integrado en `main`. La implementación y las pruebas se registraron en `d74785a`; el dataset oficial, en el commit separado `223c8d3`. El punto 15 de la auditoría se cerró como discrepancia documentada entre el briefing y el CSV oficial, que se mantuvo sin alterar.
+
+---
+
+## Rama `feature/regression-model-eval` — Evaluación temporal del modelo de regresión
+
+Se añadió una evaluación de origen móvil con cinco folds expansivos y doce meses de validación cada uno, además de pruebas cronológicas, una curva de aprendizaje y un reporte de negocio. La rama `feature/regression-model-eval`, commit `02617f0`, quedó integrada en `main` mediante el PR #5 (merge commit `99f252d`).
+
+- **Alcance:** CV temporal de 2016–2023 con features `lag`/`rolling` reconstruidas causalmente por fold y pronóstico recursivo sin realimentar ingresos reales de validación. El holdout 2024–2025 se conserva fuera de la selección.
+- **Métricas CV (media ± desviación estándar muestral):** MAE train `15.551,11 ± 3.486,28 EUR`; RMSE train `19.713,45 ± 4.711,42 EUR`; MAE validación `64.168,05 ± 11.608,42 EUR`; RMSE validación `76.763,51 ± 11.764,57 EUR`. El MSE YoY del holdout 2024–2025 se reporta como escala de referencia: `9.577.597.079,77 EUR²`.
+- **Diagnóstico:** la validación mejora hasta el fold 3 y empeora en los folds 4–5, pero cada fold corresponde a otro año; no se puede atribuir el repunte únicamente al tamaño de entrenamiento. La brecha train/validación también compara errores fitted _one-step_ con forecasts recursivos, por lo que puede reflejar varianza, acumulación de error y deriva temporal, no solo sobreajuste.
+- **Siguiente acción:** comparar `min_samples_leaf` 4 y 6 con el valor actual 2 dentro de CV histórica, con métrica _one-step_ consistente y score recursivo como medida operativa; no ajustar contra el holdout. MAE comunica el error típico en EUR y RMSE destaca errores grandes; ambos son simétricos, pues el briefing no define el coste relativo de sobreestimar frente a subestimar.
+- **Validación registrada:** `uv run pytest` — 142 aprobadas y 12 avisos de deprecación SQLite/SQLAlchemy.
+
+**Nota didáctica:** [feature-regression-model-eval.md](feature-regression-model-eval.md)
