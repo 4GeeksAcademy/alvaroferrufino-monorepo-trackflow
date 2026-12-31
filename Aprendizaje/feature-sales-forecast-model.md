@@ -47,6 +47,12 @@ Las pruebas de `tests/pipelines/test_sales_forecast_split.py` comprueban el spli
 
 El promedio real del test es `1,299,073.05 EUR`. En esta ventana el detrending mejora todas las métricas reportadas, aunque PSI `2.6031` aún indica diferencia de distribución y el test de dos años no prueba generalización futura. El resultado confirma por qué fue necesario el detrending: RF en niveles tiene salida acotada, mientras que el crecimiento YoY permite reconstruir niveles por encima del máximo de entrenamiento. Se generó `artifacts/sales_forecast_test.png` con forecast en EUR; P10–P90 es dispersión entre árboles transformada a EUR, no intervalo de confianza calibrado.
 
+## Cierre de auditoría y PR
+
+El punto 15 de la auditoría queda cerrado como discrepancia documentada del dataset oficial: el briefing orienta a crecimientos anuales de 3–9%, mientras que la suma anual del CSV da `9.58%` (2017), `1.82%` (2018), `9.42%` (2019), `2.92%` (2020), `8.03%` (2021), `2.80%` (2022), `10.12%` (2023), `3.99%` (2024) y `7.93%` (2025). El CSV oficial `data/raw/trackflow_sales.csv` se conserva sin alterar; se documenta la discrepancia en lugar de ajustar la fuente.
+
+El PR #4 de `feature/sales-forecast-model` fue integrado en `main`. Los cambios de implementación y pruebas corresponden a `d74785a`; la incorporación separada del dataset oficial, a `223c8d3`.
+
 ## Aprendizaje
 
 En series temporales, dividir aleatoriamente las filas permitiría que meses posteriores informaran indirectamente sobre periodos anteriores. La separación por fecha y la predicción recursiva hacen explícita la información que estaría disponible al emitir cada pronóstico. También conviene presentar varias métricas: un único error agregado no explica todos los riesgos de decisión.

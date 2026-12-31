@@ -422,3 +422,5 @@ Se prepara un experimento de regresión para estimar los ingresos mensuales cons
 - **Aprendizaje:** separar por tiempo y realimentar pronósticos —no observaciones futuras— evita fuga temporal; métricas complementarias ayudan a explicar aspectos distintos del error, pero no garantizan desempeño futuro.
 
 **Nota didáctica:** [feature-sales-forecast-model.md](feature-sales-forecast-model.md)
+
+El PR #4 de `feature/sales-forecast-model` quedó integrado en `main`. La implementación y las pruebas se registraron en `d74785a`; el dataset oficial, en el commit separado `223c8d3`. El punto 15 de la auditoría se cerró como discrepancia documentada entre el briefing y el CSV oficial, que se mantuvo sin alterar.
