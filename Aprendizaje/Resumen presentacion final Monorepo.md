@@ -409,3 +409,16 @@ Se desacopló la recepción HTTP del análisis de CSV: FastAPI guarda el archivo
 - **Historial:** rama `feat/dev-55-async-tasks-celery`, mergeada en `main`; commit de implementación `c05ae8a59c89dbd0ad33e334d621ccb368f3cf35`.
 
 **Nota didáctica:** [feat-dev-55-async-tasks-celery.md](feat-dev-55-async-tasks-celery.md)
+
+---
+
+## Rama `feature/sales-forecast-model` — Hito 25: Predicción de ventas
+
+Se prepara un experimento de regresión para estimar los ingresos mensuales consolidados de TrackFlow. El dataset oficial cubre 2016–2025 y se conserva sin cambios. El planteamiento separa cronológicamente 2016–2023 para entrenamiento y 2024–2025 para test, con lags y promedios móviles causales; las predicciones del test se generan recursivamente sin reutilizar los ingresos reales retenidos. Rutas: script `scripts/train_sales_forecast.py`, gráfico `artifacts/sales_forecast_test.png`, README técnico `scripts/README.sales-forecast.md` y pruebas `tests/pipelines/test_sales_forecast_split.py`; la ejecución usa semilla fija `random_state=42`.
+
+- **Problema:** Thomas y Finanzas necesitan evaluar si el histórico mensual permite anticipar tendencias y estacionalidad antes de invertir en una solución ejecutiva mayor.
+- **Construcción:** se eligió Random Forest frente a XGBoost por ser un conjunto de árboles fácil de explicar y mostrar a Finanzas la dispersión entre árboles. En la formulación inicial de niveles EUR, cuatro meses de test (noviembre/diciembre de 2024 y 2025) superaron el máximo train (`1,494,874.34 EUR`), que RF en niveles no puede extrapolar. Se mantuvo Random Forest (`random_state=42`) y se cambió el target a crecimiento interanual `revenue_t / revenue_(t-12) - 1`; se reconstruyen ingresos EUR con el valor del mismo mes del año anterior, train para 2024 y forecast previo para 2025. El forecast es recursivo y no consume ingresos reales test. P10–P90 representa dispersión entre árboles, no intervalo de confianza calibrado.
+- **Impacto/resultado:** comparación en test, niveles antes vs. target YoY después: MSE `18,981,803,863.82` vs. `9,577,597,079.77 EUR²`; MSE normalizado `1.1248%` vs. `0.5675%`; RMSE/ingreso medio `10.6056%` vs. `7.5335%`; PSI `8.1568` vs. `2.6031`; Gini `0.8609` vs. `0.9190`; K2 `0.9888` vs. `0.9943`. La media real test fue `1,299,073.05 EUR`. El PSI mejoró, aunque sigue señalando discrepancia de distribución; mide real vs. predicho, **no mezcla geográfica US/España**. El test es un único bloque de dos años, no acredita rendimiento futuro.
+- **Aprendizaje:** separar por tiempo y realimentar pronósticos —no observaciones futuras— evita fuga temporal; métricas complementarias ayudan a explicar aspectos distintos del error, pero no garantizan desempeño futuro.
+
+**Nota didáctica:** [feature-sales-forecast-model.md](feature-sales-forecast-model.md)
